@@ -131,6 +131,7 @@ enable_services() {
     if [ "$IS_LAPTOP" -eq 1 ]; then
         sudo systemctl enable tlp tlp-pd
         sudo systemctl disable --now power-profiles-daemon 2>/dev/null || true
+        sudo usermod -aG input "$USER"
     fi
     if grep -qi "GenuineIntel" /proc/cpuinfo; then
         sudo systemctl enable thermald

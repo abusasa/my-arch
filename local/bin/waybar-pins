@@ -84,7 +84,7 @@ def apply_waybar(pins):
 
         cfg[mod] = {
             "path": p.get("icon", ""),
-            "size": 16,
+            "size": 14,
             "tooltip": True,
             "tooltip-format": p.get("name", pid),
             "on-click": clean_exec(p.get("exec", pid)),
@@ -112,7 +112,7 @@ def apply_waybar(pins):
         pin_css = (
             f"{start_marker}\n"
             f"{normal_sel} {{\n"
-            f"    padding: 0 5px;\n"
+            f"    padding: 0 3px;\n"
             f"    background-color: transparent;\n"
             f"}}\n\n"
             f"{hover_sel} {{\n"

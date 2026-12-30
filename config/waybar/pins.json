@@ -1,11 +1,5 @@
 [
   {
-    "id": "firefox",
-    "name": "Firefox",
-    "exec": "firefox",
-    "icon": "/usr/share/icons/hicolor/scalable/apps/firefox.svg"
-  },
-  {
     "id": "opencode",
     "name": "OpenCode",
     "exec": "kitty -e opencode",

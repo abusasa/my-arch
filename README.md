@@ -13,7 +13,7 @@
 
 - **WM и оболочка:** Hyprland (конфиг на Lua + кастомный бинарный tree-layout), Waybar, kitty, fuzzel, mako, hypridle, hyprlock, hyprsunset, swaybg, SDDM (тема `obscure`).
 - **Питание и производительность:** TLP (`BAL` от сети, `SAV` от батареи, PCIe ASPM, отключение турбобуста на батарее), `deep` (S3) сон там где поддерживается, `zram`, `earlyoom`, авто-отключение анимаций Hyprland на батарее (`hypr-power-watch`), аппаратное декодирование видео в Chromium.
-- **Скрипты (`local/bin`):** смена обоев (`wall-cycle`, `setwall`), скриншоты с копированием в буфер (`screenshot`), переключение Bluetooth без расхода в простое (`bt-toggle`), проверка обновлений в Waybar (`arch-updates-check`, `arch-updates-run`), меню горячих клавиш (`keybindings-menu`), микшер звука (`waybar-audio-mixer` собирается из исходника на C).
+- **Скрипты (`local/bin`):** смена обоев (`wall-cycle`, `setwall`), скриншоты с копированием в буфер (`screenshot`), автоблокировка тачпада во время печати (`touchpad-typing-guard`), переключение Bluetooth без расхода в простое (`bt-toggle`), проверка обновлений в Waybar (`arch-updates-check`, `arch-updates-run`), меню горячих клавиш (`keybindings-menu`), микшер звука (`waybar-audio-mixer` собирается из исходника на C).
 - **Обои (`wallpapers/`):** 6 готовых обоев.
 - **Адаптация под любое железо:** `install.sh` сам определяет Intel/AMD, наличие батареи и поддержку `deep` sleep; локальные правки под конкретный экран или тачпад кладутся в `~/.config/hypr/local.lua`.
 
@@ -172,12 +172,15 @@ setwall ~/Downloads/photo.jpg
 |---|---|
 | `Super + Return` / `Super + Q` | Терминал (`kitty`) |
 | `Super + R` / `Super + Space` | Лаунчер приложений (`fuzzel`) |
-| `Super + B` | Браузер (`firefox`) |
+| `Super + B` | Браузер (`chromium`) |
+| `Super + Shift + B` | Chromium инкогнито |
 | `Super + E` | Файловый менеджер (`thunar`) |
 | `Super + W` | Следующие обои |
 | `Super + Shift + S` | Скриншот области (сохраняется в `~/Pictures/Screenshots` и в буфер, авточистка старше 7 дней) |
 | `Super + Shift + V` | История буфера обмена (`cliphist`) |
 | `Super + N` | Ночной свет (`hyprsunset` 4000K) |
+| `Super + Alt + T` | Вкл/выкл тачпада вручную |
+| `Super + Ё + Esc` | Заблокировать/разблокировать клавиатуру и тачпад |
 | `Super + C` | Закрыть окно |
 | `Super + F` | На весь экран |
 | `Super + V` | Плавающий режим окна |

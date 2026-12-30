@@ -8,7 +8,7 @@ hl.monitor({
 local terminal = "kitty"
 local menu     = "fuzzel"
 local files    = "thunar"
-local browser  = "firefox"
+local browser  = "chromium"
 local mainMod  = "SUPER"
 local home     = os.getenv("HOME") or ""
 local bin      = home .. "/.local/bin/"
@@ -25,6 +25,7 @@ hl.on("hyprland.start", function ()
     hl.exec_cmd("udiskie --no-tray")
     hl.exec_cmd(bin .. "hypr-power-watch")
     hl.exec_cmd(bin .. "waybar-audio-mixer --watch")
+    hl.exec_cmd(bin .. "touchpad-typing-guard")
 end)
 
 hl.env("XCURSOR_SIZE", "24")
@@ -599,9 +600,9 @@ hl.layout.register("tree", {
 
 hl.config({
     general = {
-        gaps_in     = 2,
-        gaps_out    = 4,
-        border_size = 2,
+        gaps_in     = 1,
+        gaps_out    = 2,
+        border_size = 1,
         col = {
             active_border   = "rgba(839ca8ff)",
             inactive_border = "rgba(3a444bff)",
@@ -652,6 +653,89 @@ hl.config({
         },
     },
 })
+
+local function detect_touchpad_devices()
+    local pads, mice = {}, {}
+    local p = io.popen("grep -ihE 'touchpad|synaptics|elan|alps' /sys/class/input/event*/device/name 2>/dev/null || true")
+    if p then
+        local seen = {}
+        for line in p:lines() do
+            local clean = line:gsub("^%s+", ""):gsub("%s+$", "")
+            if clean ~= "" then
+                local hypr_name = clean:lower():gsub("%s+", "-")
+                if not seen[hypr_name] then
+                    seen[hypr_name] = true
+                    pads[#pads + 1] = hypr_name
+                    local base = hypr_name:match("^(.-)%-touchpad$")
+                    if base then
+                        mice[#mice + 1] = base .. "-mouse"
+                    end
+                end
+            end
+        end
+        p:close()
+    end
+    return pads, mice
+end
+
+local TOUCHPAD_DEVICES, TOUCHPAD_MOUSE_DEVICES = detect_touchpad_devices()
+local touchpad_manual_off = false
+local touchpad_typing_off = false
+local input_lock_active = false
+
+local function apply_touchpad_state()
+    local is_enabled = not (touchpad_manual_off or touchpad_typing_off or input_lock_active)
+    local pads = _G.TOUCHPAD_DEVICES or TOUCHPAD_DEVICES
+    local mice = _G.TOUCHPAD_MOUSE_DEVICES or TOUCHPAD_MOUSE_DEVICES
+    for _, name in ipairs(pads) do
+        hl.device({
+            name                 = name,
+            enabled              = is_enabled,
+            sensitivity          = 0.2,
+            accel_profile        = "adaptive",
+            clickfinger_behavior = true,
+            tap_and_drag         = true,
+            drag_lock            = 1,
+            disable_while_typing = true,
+        })
+    end
+    for _, name in ipairs(mice) do
+        hl.device({
+            name    = name,
+            enabled = is_enabled,
+        })
+    end
+end
+
+function _G.touchpad_set_typing(blocked)
+    blocked = not not blocked
+    if touchpad_typing_off == blocked then return end
+    touchpad_typing_off = blocked
+    apply_touchpad_state()
+end
+
+function _G.touchpad_toggle_manual()
+    touchpad_manual_off = not touchpad_manual_off
+    apply_touchpad_state()
+    local msg = touchpad_manual_off and "Отключён" or "Включён"
+    hl.exec_cmd("notify-send -t 1500 -h string:x-canonical-private-synchronous:touchpad 'Touchpad' '" .. msg .. "'")
+end
+
+local function set_input_lock(locked)
+    locked = not not locked
+    if input_lock_active == locked then return end
+    input_lock_active = locked
+    apply_touchpad_state()
+    if locked then
+        hl.dispatch(hl.dsp.submap("input_lock"))
+        hl.exec_cmd("notify-send -t 2500 -h string:x-canonical-private-synchronous:input-lock 'Блокировка ввода' 'Клавиатура и тачпад заблокированы (Win + Ё + Esc: снять)'")
+    else
+        hl.dispatch(hl.dsp.submap("reset"))
+        hl.exec_cmd("notify-send -t 2000 -h string:x-canonical-private-synchronous:input-lock 'Блокировка ввода' 'Клавиатура и тачпад разблокированы'")
+    end
+end
+
+apply_touchpad_state()
 
 hl.window_rule({
     name           = "suppress-maximize",
@@ -724,7 +808,14 @@ hl.bind(mainMod .. " + M",           hl.dsp.exit(),                             
 
 hl.bind(mainMod .. " + W",           hl.dsp.exec_cmd(bin .. "wall-cycle"),           { desc = "Next wallpaper" })
 hl.bind(mainMod .. " + N",           hl.dsp.exec_cmd(bin .. "night-light-toggle"),   { desc = "Toggle night light" })
-hl.bind(mainMod .. " + Escape",      hl.dsp.exec_cmd(bin .. "power-menu"),           { desc = "Power menu" })
+hl.bind(mainMod .. " + Escape", function()
+    if hl.is_key_down("grave") or hl.is_key_down("Cyrillic_io") then
+        set_input_lock(true)
+        return
+    end
+    hl.exec_cmd(bin .. "power-menu")
+end, { desc = "Power menu" })
+hl.bind(mainMod .. " + code:49 + Escape", function() set_input_lock(true) end, { desc = "Lock keyboard & touchpad (Win + Yo + Esc)" })
 hl.bind("CTRL + SHIFT + Escape",     hl.dsp.exec_cmd("resources"),                                  { desc = "System monitor" })
 hl.bind(mainMod .. " + ALT + L",     hl.dsp.exec_cmd("hyprlock"),                                   { desc = "Lock system" })
 hl.bind(mainMod .. " + SHIFT + V",   hl.dsp.exec_cmd("sh -c 'cliphist list | fuzzel --dmenu --prompt=\"clip> \" | cliphist decode | wl-copy'"), { desc = "Clipboard history" })
@@ -799,5 +890,22 @@ hl.bind("XF86AudioMute",         hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_
 hl.bind("XF86AudioMicMute",      hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),    { locked = true, repeating = true, desc = "Toggle mic mute" })
 hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd("brightnessctl set 5%+"),                   { locked = true, repeating = true, desc = "Brightness up" })
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -n200 set 5%-"),                   { locked = true, repeating = true, desc = "Brightness down" })
+hl.bind("XF86TouchpadToggle",    function() _G.touchpad_toggle_manual() end,                       { desc = "Toggle touchpad" })
+hl.bind(mainMod .. " + ALT + T", function() _G.touchpad_toggle_manual() end,                       { desc = "Toggle touchpad" })
+
+hl.define_submap("input_lock", function()
+    hl.bind(mainMod .. " + code:49 + Escape", function() set_input_lock(false) end, { locked = true, desc = "Unlock keyboard & touchpad (Win + Yo + Esc)" })
+    hl.bind(mainMod .. " + Escape", function()
+        if hl.is_key_down("grave") or hl.is_key_down("Cyrillic_io") then
+            set_input_lock(false)
+        end
+    end, { locked = true })
+    hl.bind(mainMod .. " + code:49", function()
+        if hl.is_key_down("Escape") then
+            set_input_lock(false)
+        end
+    end, { locked = true })
+    hl.bind("catchall", hl.dsp.no_op(), { ignore_mods = true })
+end)
 
 pcall(dofile, home .. "/.config/hypr/local.lua")

@@ -1,24 +1,24 @@
 * {
     font-family: "JetBrainsMono Nerd Font", monospace;
-    font-size: 12px;
+    font-size: 11px;
     border: none;
     border-radius: 0;
     min-height: 0;
 }
 
 window#waybar {
-    background-color: rgba(34, 38, 41, 0.5);
+    background-color: rgba(34, 38, 41, 0.72);
     color: #e6edf2;
 }
 
 #custom-updates {
-    min-width: 16px;
-    padding: 0 6px;
+    min-width: 14px;
+    padding: 0 4px;
     background-color: transparent;
     background-image: url("__HOME__/.local/share/icons/waybar/arch.svg");
     background-repeat: no-repeat;
     background-position: center;
-    background-size: 16px 16px;
+    background-size: 14px 14px;
 }
 
 #custom-updates.has-updates {
@@ -34,7 +34,7 @@ window#waybar {
 }
 
 #workspaces button {
-    padding: 0 7px;
+    padding: 0 5px;
     margin: 0;
     background-color: transparent;
     color: #9ba5ac;
@@ -64,13 +64,13 @@ window#waybar {
 #language {
     background-color: transparent;
     color: #c5ced4;
-    padding: 0 8px;
+    padding: 0 5px;
 }
 
 #window {
     background-color: transparent;
     color: #eef2f5;
-    padding: 0 10px;
+    padding: 0 6px;
 }
 
 .modules-center {
@@ -79,17 +79,15 @@ window#waybar {
 }
 
 /* PINS_START */
-#image.firefox,
 #image.opencode,
 #image.antigravity,
 #image.kitty,
 #image.discord,
 #image.chromium {
-    padding: 0 5px;
+    padding: 0 3px;
     background-color: transparent;
 }
 
-#image.firefox:hover,
 #image.opencode:hover,
 #image.antigravity:hover,
 #image.kitty:hover,
@@ -101,22 +99,23 @@ window#waybar {
 
 .modules-right {
     background-color: transparent;
-    padding: 0 8px;
+    padding: 0 5px;
 }
 
 #power-profiles-daemon,
 #memory,
 #backlight,
 #wireplumber,
+#custom-bt,
 #battery,
 #clock {
-    padding: 0 4px;
+    padding: 0 5px;
     color: #d8dee3;
 }
 
 #custom-sep {
     color: #67737a;
-    padding: 0 3px;
+    padding: 0 2px;
 }
 
 #battery.warning {
@@ -168,7 +167,7 @@ tooltip label {
 }
 
 #taskbar button {
-    padding: 0 5px;
+    padding: 0 3px;
     margin: 0;
     background-color: transparent;
     border-top: 2px solid transparent;
@@ -186,7 +185,7 @@ tooltip label {
 }
 
 #tray {
-    padding: 0 6px;
+    padding: 0 4px;
 }
 
 #tray > .passive {

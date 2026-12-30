@@ -10,8 +10,9 @@ firefox
 fuzzel
 github-cli
 grim
-gtk-layer-shell
 gtk3
+gtk-layer-shell
+htop
 hypridle
 hyprland
 hyprlock

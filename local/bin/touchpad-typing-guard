@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+import fcntl
+import glob
+import os
+import select
+import signal
+import socket
+import struct
+import sys
+import time
+
+DELAY_SEC = float(os.environ.get("TOUCHPAD_TYPING_DELAY", "1.0"))
+BY_PATH_KBD = "/dev/input/by-path/platform-i8042-serio-0-event-kbd"
+KBD_NAME_HINT = "AT Translated Set 2 keyboard"
+
+EVENT_STRUCT = struct.Struct("llHHi")
+EV_KEY = 1
+
+SHORTCUT_MODS = frozenset({29, 97, 56, 100, 125, 126})
+
+TYPING_KEYS = frozenset(
+    list(range(2, 15))
+    + list(range(15, 29))
+    + list(range(30, 42))
+    + [43]
+    + list(range(44, 54))
+    + [57, 86, 111]
+    + list(range(71, 84))
+    + [96, 98]
+)
+
+
+def find_hypr_socket():
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
+    if sig:
+        path = os.path.join(runtime, "hypr", sig, ".socket.sock")
+        if os.path.exists(path):
+            return path
+    candidates = glob.glob(os.path.join(runtime, "hypr", "*", ".socket.sock"))
+    if not candidates:
+        return None
+    candidates.sort(key=os.path.getmtime, reverse=True)
+    return candidates[0]
+
+
+def hypr_eval(code: str) -> bool:
+    sock_path = find_hypr_socket()
+    if not sock_path:
+        return False
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(0.5)
+            s.connect(sock_path)
+            s.sendall(f"eval {code}".encode("utf-8"))
+            s.recv(256)
+        return True
+    except OSError:
+        return False
+
+
+def set_typing_blocked(blocked: bool) -> bool:
+    arg = "true" if blocked else "false"
+    return hypr_eval(f"if _G.touchpad_set_typing then _G.touchpad_set_typing({arg}) end")
+
+
+def find_keyboard_device():
+    if os.path.exists(BY_PATH_KBD):
+        return BY_PATH_KBD
+    for name_path in sorted(glob.glob("/sys/class/input/event*/device/name")):
+        try:
+            with open(name_path, "r", encoding="utf-8", errors="ignore") as f:
+                name = f.read().strip()
+            if name == KBD_NAME_HINT or "keyboard" in name.lower():
+                ev = name_path.split("/")[4]
+                return f"/dev/input/{ev}"
+        except OSError:
+            continue
+    return None
+
+
+def acquire_lock():
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    lock_path = os.path.join(runtime, "touchpad-typing-guard.lock")
+    lock_fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(lock_fd)
+        return None
+    os.ftruncate(lock_fd, 0)
+    os.write(lock_fd, f"{os.getpid()}\n".encode("ascii"))
+    return lock_fd
+
+
+def main():
+    global DELAY_SEC
+    if len(sys.argv) == 3 and sys.argv[1] == "--delay":
+        DELAY_SEC = float(sys.argv[2])
+
+    lock_fd = acquire_lock()
+    if lock_fd is None:
+        return 0
+
+    running = True
+
+    def stop_handler(_signum, _frame):
+        nonlocal running
+        running = False
+
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(sig, stop_handler)
+
+    blocked = False
+    unblock_at = 0.0
+    held_mods = set()
+    kbd_fd = None
+
+    try:
+        set_typing_blocked(False)
+
+        while running:
+            if kbd_fd is None:
+                dev_path = find_keyboard_device()
+                if not dev_path:
+                    time.sleep(1.0)
+                    continue
+                try:
+                    kbd_fd = os.open(dev_path, os.O_RDONLY | os.O_NONBLOCK)
+                    held_mods.clear()
+                except OSError:
+                    time.sleep(1.0)
+                    continue
+
+            now = time.monotonic()
+            timeout = max(0.0, unblock_at - now) if blocked else None
+
+            try:
+                ready, _, _ = select.select([kbd_fd], [], [], timeout)
+            except (InterruptedError, ValueError):
+                continue
+            except OSError:
+                try:
+                    os.close(kbd_fd)
+                except OSError:
+                    pass
+                kbd_fd = None
+                if blocked:
+                    set_typing_blocked(False)
+                    blocked = False
+                time.sleep(0.5)
+                continue
+
+            if ready:
+                try:
+                    data = os.read(kbd_fd, EVENT_STRUCT.size * 64)
+                except BlockingIOError:
+                    data = b""
+                except OSError:
+                    try:
+                        os.close(kbd_fd)
+                    except OSError:
+                        pass
+                    kbd_fd = None
+                    held_mods.clear()
+                    if blocked:
+                        set_typing_blocked(False)
+                        blocked = False
+                    time.sleep(0.5)
+                    continue
+
+                if not data:
+                    try:
+                        os.close(kbd_fd)
+                    except OSError:
+                        pass
+                    kbd_fd = None
+                    held_mods.clear()
+                    time.sleep(0.5)
+                    continue
+
+                now = time.monotonic()
+                triggered = False
+                for i in range(0, len(data) - (len(data) % EVENT_STRUCT.size), EVENT_STRUCT.size):
+                    _, _, ev_type, code, value = EVENT_STRUCT.unpack_from(data, i)
+                    if ev_type != EV_KEY:
+                        continue
+                    if code in SHORTCUT_MODS:
+                        if value in (1, 2):
+                            held_mods.add(code)
+                        elif value == 0:
+                            held_mods.discard(code)
+                        continue
+                    if value in (1, 2) and code in TYPING_KEYS and not held_mods:
+                        triggered = True
+
+                if triggered:
+                    unblock_at = now + DELAY_SEC
+                    if not blocked:
+                        if set_typing_blocked(True):
+                            blocked = True
+
+            if blocked and time.monotonic() >= unblock_at:
+                set_typing_blocked(False)
+                blocked = False
+    finally:
+        if kbd_fd is not None:
+            try:
+                os.close(kbd_fd)
+            except OSError:
+                pass
+        set_typing_blocked(False)
+        try:
+            os.close(lock_fd)
+        except OSError:
+            pass
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

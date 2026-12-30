@@ -1,14 +1,13 @@
 {
     "layer": "top",
     "position": "top",
-    "height": 24,
+    "height": 20,
     "spacing": 0,
     "modules-left": [
         "hyprland/workspaces",
         "hyprland/language",
         "custom/sep",
         "custom/updates",
-        "image#firefox",
         "image#opencode",
         "image#antigravity",
         "image#kitty",
@@ -21,26 +20,16 @@
     "modules-right": [
         "wlr/taskbar",
         "tray",
-        "custom/sep",
         "power-profiles-daemon",
-        "custom/sep",
         "memory",
-        "custom/sep",
         "backlight",
-        "custom/sep",
         "wireplumber",
-        "custom/sep",
         "custom/bt",
-        "custom/sep",
         "battery",
-        "custom/sep",
         "clock"
     ],
     "hyprland/workspaces": {
         "format": "{id}",
-        "persistent-workspaces": {
-            "*": 9
-        },
         "on-click": "activate"
     },
     "hyprland/language": {
@@ -83,8 +72,8 @@
         }
     },
     "clock": {
-        "interval": 60,
-        "format": "{:%d. %b %H:%M}",
+        "interval": 1,
+        "format": "{:%d.%m.%Y:%H:%M:%S}",
         "tooltip-format": "<tt>{calendar}</tt>"
     },
     "custom/sep": {
@@ -109,7 +98,7 @@
     },
     "wlr/taskbar": {
         "format": "{icon}",
-        "icon-size": 15,
+        "icon-size": 13,
         "tooltip-format": "{title}\nЛКМ: открыть | ПКМ: закрыть",
         "on-click": "activate",
         "on-click-right": "close",
@@ -117,8 +106,8 @@
         "all-outputs": true
     },
     "tray": {
-        "icon-size": 15,
-        "spacing": 6
+        "icon-size": 13,
+        "spacing": 4
     },
     "power-profiles-daemon": {
         "format": "{icon}",
@@ -139,44 +128,37 @@
         "on-click": "__HOME__/.local/bin/bt-toggle open",
         "on-click-right": "__HOME__/.local/bin/bt-toggle off"
     },
-    "image#firefox": {
-        "path": "/usr/share/icons/hicolor/scalable/apps/firefox.svg",
-        "size": 16,
-        "tooltip": true,
-        "tooltip-format": "Firefox",
-        "on-click": "firefox"
-    },
     "image#opencode": {
         "path": "__HOME__/.local/share/icons/apps/opencode.png",
-        "size": 16,
+        "size": 14,
         "tooltip": true,
         "tooltip-format": "OpenCode",
         "on-click": "kitty -e opencode"
     },
     "image#antigravity": {
         "path": "__HOME__/.local/share/icons/apps/antigravity.png",
-        "size": 16,
+        "size": 14,
         "tooltip": true,
         "tooltip-format": "Antigravity",
         "on-click": "__HOME__/.local/bin/antigravity"
     },
     "image#kitty": {
         "path": "/usr/share/icons/hicolor/scalable/apps/kitty.svg",
-        "size": 16,
+        "size": 14,
         "tooltip": true,
         "tooltip-format": "kitty",
         "on-click": "kitty"
     },
     "image#discord": {
         "path": "/usr/share/icons/hicolor/256x256/apps/discord.png",
-        "size": 16,
+        "size": 14,
         "tooltip": true,
         "tooltip-format": "Discord",
         "on-click": "/usr/bin/discord --url --"
     },
     "image#chromium": {
         "path": "/usr/share/icons/hicolor/128x128/apps/chromium.png",
-        "size": 16,
+        "size": 14,
         "tooltip": true,
         "tooltip-format": "Chromium",
         "on-click": "chromium"
