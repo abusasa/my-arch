@@ -1,0 +1,9 @@
+[SddmGreeterTheme]
+Name=Obscure
+Description=Minimal pitch-black SDDM theme without rounding or bloat
+Author=saatvik333 (stripped)
+Version=1.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=obscure
+QtVersion=6

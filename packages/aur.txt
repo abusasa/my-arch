@@ -1,0 +1,2 @@
+yay-bin
+ungoogled-chromium-bin

@@ -1,0 +1,1 @@
+%wheel ALL=(root) NOPASSWD: /usr/bin/rfkill unblock bluetooth, /usr/bin/rfkill block bluetooth, /usr/bin/systemctl start bluetooth.service, /usr/bin/systemctl stop bluetooth.service

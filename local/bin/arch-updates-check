@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+uid="$(id -u)"
+db="/tmp/arch-updates-db-$uid"
+lock="/tmp/arch-updates-check-$uid.lock"
+
+exec 9>"$lock"
+flock -w 60 9 || exit 0
+
+mkdir -p "$db/sync"
+ln -sfn /var/lib/pacman/local "$db/local"
+
+if [ -z "$(ls -A "$db/sync" 2>/dev/null)" ]; then
+    cp -f /var/lib/pacman/sync/*.db "$db/sync/" 2>/dev/null || true
+fi
+
+sync_ok=1
+if ! fakeroot -- pacman -Sy --dbpath "$db" --disable-sandbox --logfile /dev/null >/dev/null 2>&1; then
+    sync_ok=0
+fi
+
+repo_list="$(pacman -Qu --dbpath "$db" 2>/dev/null || true)"
+aur_list=""
+if command -v yay >/dev/null 2>&1; then
+    aur_list="$(yay -Qua 2>/dev/null || true)"
+fi
+
+REPO_LIST="$repo_list" AUR_LIST="$aur_list" SYNC_OK="$sync_ok" python3 - <<'PY'
+import json
+import os
+
+repo = [line.strip() for line in os.environ.get("REPO_LIST", "").splitlines() if line.strip()]
+aur = [line.strip() for line in os.environ.get("AUR_LIST", "").splitlines() if line.strip()]
+sync_ok = os.environ.get("SYNC_OK") == "1"
+
+total = len(repo) + len(aur)
+
+if total > 0:
+    parts = []
+    if repo:
+        parts.append(f"pacman: {len(repo)}")
+    if aur:
+        parts.append(f"AUR: {len(aur)}")
+    header = f"Доступно обновлений: {total} ({', '.join(parts)})"
+    preview = (repo + aur)[:20]
+    body = "\n".join(preview)
+    if total > 20:
+        body += f"\n... и ещё {total - 20}"
+    tooltip = f"{header}\n\n{body}\n\nЛКМ - обновить | ПКМ - проверить сейчас"
+    cls = "has-updates"
+elif not sync_ok:
+    tooltip = "Не удалось проверить обновления (нет сети?)\nЛКМ - обновить | ПКМ - повторить"
+    cls = "up-to-date"
+else:
+    tooltip = "Система актуальна\nЛКМ - обновить | ПКМ - проверить сейчас"
+    cls = "up-to-date"
+
+print(json.dumps({
+    "text": " ",
+    "tooltip": tooltip,
+    "class": cls,
+}, ensure_ascii=False))
+PY

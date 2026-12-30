@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -u
+
+PORT=10899
+UID_NUM="$(id -u)"
+PROFILE_DIR="/tmp/chromium-incog-${UID_NUM}"
+PID_FILE="/tmp/ciadpi-incog-${UID_NUM}.pid"
+CIADPI="$HOME/.local/bin/ciadpi"
+
+is_ciadpi_running() {
+    [ -f "$PID_FILE" ] || return 1
+    local pid
+    pid="$(cat "$PID_FILE" 2>/dev/null || true)"
+    [ -n "$pid" ] && [ -r "/proc/$pid/comm" ] && [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = "ciadpi" ]
+}
+
+if is_ciadpi_running; then
+    exec chromium \
+        --incognito \
+        --user-data-dir="$PROFILE_DIR" \
+        --proxy-server="socks5://127.0.0.1:${PORT}" \
+        --host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1" \
+        --no-first-run \
+        --no-default-browser-check \
+        "$@" >/dev/null 2>&1
+fi
+
+mkdir -p "$PROFILE_DIR"
+"$CIADPI" -i 127.0.0.1 -p "$PORT" -o1 -d1 >/dev/null 2>&1 &
+CIADPI_PID=$!
+echo "$CIADPI_PID" > "$PID_FILE"
+
+cleanup() {
+    if kill -0 "$CIADPI_PID" 2>/dev/null; then
+        kill "$CIADPI_PID" 2>/dev/null || true
+        wait "$CIADPI_PID" 2>/dev/null || true
+    fi
+    rm -f "$PID_FILE"
+    rm -rf "$PROFILE_DIR"
+}
+trap cleanup EXIT INT TERM
+
+for _ in $(seq 1 20); do
+    if (echo >/dev/tcp/127.0.0.1/"$PORT") 2>/dev/null; then
+        break
+    fi
+    sleep 0.1
+done
+
+chromium \
+    --incognito \
+    --user-data-dir="$PROFILE_DIR" \
+    --proxy-server="socks5://127.0.0.1:${PORT}" \
+    --host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1" \
+    --no-first-run \
+    --no-default-browser-check \
+    "$@" >/dev/null 2>&1

@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import time
+
+HOME = pathlib.Path.home()
+WAYBAR_DIR = HOME / ".config/waybar"
+PINS_FILE = WAYBAR_DIR / "pins.json"
+CONFIG_FILE = WAYBAR_DIR / "config.jsonc"
+STYLE_FILE = WAYBAR_DIR / "style.css"
+REAL_ICONS_DIR = HOME / ".local/share/icons/apps"
+
+DEFAULT_PINS = [
+    {
+        "id": "firefox",
+        "name": "Firefox",
+        "exec": "firefox",
+        "icon": "/usr/share/icons/hicolor/scalable/apps/firefox.svg",
+    },
+    {
+        "id": "opencode",
+        "name": "OpenCode",
+        "exec": "kitty -e opencode",
+        "icon": str(REAL_ICONS_DIR / "opencode.png"),
+    },
+    {
+        "id": "kitty",
+        "name": "kitty",
+        "exec": "kitty",
+        "icon": "/usr/share/icons/hicolor/scalable/apps/kitty.svg",
+    },
+]
+
+
+def sanitize_id(raw: str) -> str:
+    s = raw.lower().removesuffix(".desktop")
+    s = re.sub(r"[^a-z0-9_-]+", "-", s).strip("-")
+    return s or "app"
+
+
+def load_pins():
+    if not PINS_FILE.exists():
+        save_pins(DEFAULT_PINS)
+        return list(DEFAULT_PINS)
+    try:
+        data = json.loads(PINS_FILE.read_text())
+        if isinstance(data, list):
+            return data
+    except Exception:
+        pass
+    return list(DEFAULT_PINS)
+
+
+def save_pins(pins):
+    WAYBAR_DIR.mkdir(parents=True, exist_ok=True)
+    PINS_FILE.write_text(json.dumps(pins, indent=2) + "\n")
+
+
+def clean_exec(cmd: str) -> str:
+    return re.sub(r"\s+%[a-zA-Z]", "", cmd).strip()
+
+
+def apply_waybar(pins):
+    cfg = json.loads(CONFIG_FILE.read_text())
+
+    for k in list(cfg.keys()):
+        if k.startswith("image#"):
+            del cfg[k]
+
+    pin_mods = []
+    if "custom/updates" in cfg:
+        pin_mods.append("custom/updates")
+
+    css_ids = []
+    for p in pins:
+        pid = sanitize_id(p["id"])
+        mod = f"image#{pid}"
+        pin_mods.append(mod)
+        css_ids.append(pid)
+
+        cfg[mod] = {
+            "path": p.get("icon", ""),
+            "size": 16,
+            "tooltip": True,
+            "tooltip-format": p.get("name", pid),
+            "on-click": clean_exec(p.get("exec", pid)),
+        }
+
+    cfg["modules-left"] = [
+        "hyprland/workspaces",
+        "hyprland/language",
+        "custom/sep",
+        *pin_mods,
+        "custom/sep",
+        "hyprland/window",
+    ]
+    cfg["modules-center"] = []
+
+    CONFIG_FILE.write_text(json.dumps(cfg, indent=4, ensure_ascii=False) + "\n")
+
+    css = STYLE_FILE.read_text()
+    start_marker = "/* PINS_START */"
+    end_marker = "/* PINS_END */"
+
+    if css_ids:
+        normal_sel = ",\n".join(f"#image.{i}" for i in css_ids)
+        hover_sel = ",\n".join(f"#image.{i}:hover" for i in css_ids)
+        pin_css = (
+            f"{start_marker}\n"
+            f"{normal_sel} {{\n"
+            f"    padding: 0 5px;\n"
+            f"    background-color: transparent;\n"
+            f"}}\n\n"
+            f"{hover_sel} {{\n"
+            f"    background-color: #3b4850;\n"
+            f"}}\n"
+            f"{end_marker}"
+        )
+    else:
+        pin_css = f"{start_marker}\n{end_marker}"
+
+    if start_marker in css and end_marker in css:
+        css = re.sub(
+            re.escape(start_marker) + r".*?" + re.escape(end_marker),
+            pin_css,
+            css,
+            flags=re.S,
+        )
+    else:
+        css = css.rstrip() + "\n\n" + pin_css + "\n"
+
+    STYLE_FILE.write_text(css)
+
+    subprocess.run(["pkill", "-x", "waybar"], check=False)
+    time.sleep(0.25)
+    sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
+    if not sig:
+        hypr_dir = pathlib.Path(f"/run/user/{os.getuid()}/hypr")
+        if hypr_dir.exists():
+            entries = sorted(hypr_dir.iterdir())
+            if entries:
+                sig = entries[0].name
+    env = dict(os.environ)
+    if sig:
+        env["HYPRLAND_INSTANCE_SIGNATURE"] = sig
+        subprocess.run(
+            ["hyprctl", "dispatch", 'hl.dsp.exec_cmd("waybar")'],
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+
+
+def main():
+    if len(sys.argv) < 2:
+        sys.exit(1)
+
+    cmd = sys.argv[1]
+    pins = load_pins()
+
+    if cmd == "list":
+        for p in pins:
+            print(sanitize_id(p["id"]))
+        return
+
+    if cmd == "reset":
+        save_pins(DEFAULT_PINS)
+        apply_waybar(DEFAULT_PINS)
+        return
+
+    if cmd == "sync":
+        apply_waybar(pins)
+        return
+
+    if cmd == "toggle":
+        if len(sys.argv) < 6:
+            sys.exit(1)
+        pid = sanitize_id(sys.argv[2])
+        name = sys.argv[3]
+        exe = sys.argv[4]
+        icon = sys.argv[5]
+
+        existing = [p for p in pins if sanitize_id(p["id"]) == pid]
+        if existing:
+            pins = [p for p in pins if sanitize_id(p["id"]) != pid]
+            state = "unpinned"
+        else:
+            pins.append(
+                {
+                    "id": pid,
+                    "name": name,
+                    "exec": clean_exec(exe),
+                    "icon": icon,
+                }
+            )
+            state = "pinned"
+
+        save_pins(pins)
+        apply_waybar(pins)
+        print(state)
+        return
+
+    sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -u
+
+AC_FILE="/sys/class/power_supply/AC0/online"
+prev=""
+
+apply_state() {
+    local ac="1"
+    [ -r "$AC_FILE" ] && ac="$(cat "$AC_FILE" 2>/dev/null || echo 1)"
+    [ "$ac" = "$prev" ] && return
+    prev="$ac"
+    if [ "$ac" = "0" ]; then
+        hyprctl keyword animations:enabled false >/dev/null 2>&1 || true
+    else
+        hyprctl keyword animations:enabled true >/dev/null 2>&1 || true
+    fi
+}
+
+apply_state
+upower --monitor 2>/dev/null | while IFS= read -r _; do
+    apply_state
+done

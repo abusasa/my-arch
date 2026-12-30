@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "${1:-}" != "--inside" ]; then
+    if pgrep -f "kitty.*--class arch-update" >/dev/null 2>&1; then
+        exit 0
+    fi
+    exec kitty --class arch-update --title "Обновление Arch Linux" -e "$0" --inside
+fi
+
+echo "=== Обновление Arch Linux (pacman + AUR) ==="
+echo
+
+status=0
+if command -v yay >/dev/null 2>&1; then
+    yay -Syu || status=$?
+else
+    sudo pacman -Syu || status=$?
+fi
+
+db="/tmp/arch-updates-db-$(id -u)"
+mkdir -p "$db/sync"
+cp -f /var/lib/pacman/sync/*.db "$db/sync/" 2>/dev/null || true
+pkill -RTMIN+8 waybar 2>/dev/null || true
+
+echo
+if [ "$status" -eq 0 ]; then
+    echo "Обновление завершено."
+else
+    echo "Обновление завершилось с кодом $status."
+fi
+read -r -p "Нажми Enter, чтобы закрыть окно..." _

@@ -1,0 +1,12 @@
+#!/bin/bash
+if [ -z "$1" ] || [ ! -f "$1" ]; then
+    echo "Usage: setwall /path/to/image.jpg"
+    exit 1
+fi
+WALL_DIR="$HOME/Pictures/wallpapers"
+mkdir -p "$WALL_DIR"
+DEST="$WALL_DIR/$(basename "$1")"
+cp -f "$1" "$DEST"
+pkill swaybg 2>/dev/null || true
+setsid -f swaybg -i "$DEST" -m fill >/dev/null 2>&1 < /dev/null
+echo "Added and applied: $DEST"

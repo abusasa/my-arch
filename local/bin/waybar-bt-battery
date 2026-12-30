@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+import html
+import json
+import select
+import signal
+import subprocess
+import sys
+
+AUDIO_UUIDS = {
+    "0000110b-0000-1000-8000-00805f9b34fb",
+    "00001108-0000-1000-8000-00805f9b34fb",
+    "0000111e-0000-1000-8000-00805f9b34fb",
+    "0000110d-0000-1000-8000-00805f9b34fb",
+    "0000184e-0000-1000-8000-00805f9b34fb",
+    "00001850-0000-1000-8000-00805f9b34fb",
+}
+
+
+def dbus_val(props: dict, key: str, default=None):
+    item = props.get(key)
+    if isinstance(item, dict) and "data" in item:
+        return item["data"]
+    return default
+
+
+def is_audio_device(dev_props: dict) -> bool:
+    icon = str(dbus_val(dev_props, "Icon", ""))
+    if icon.startswith("audio-"):
+        return True
+    uuids = dbus_val(dev_props, "UUIDs", []) or []
+    return any(str(u).lower() in AUDIO_UUIDS for u in uuids)
+
+
+def fetch_audio_batteries() -> list[tuple[str, int]]:
+    try:
+        proc = subprocess.run(
+            [
+                "busctl",
+                "--json=short",
+                "call",
+                "org.bluez",
+                "/",
+                "org.freedesktop.DBus.ObjectManager",
+                "GetManagedObjects",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=True,
+        )
+        raw = json.loads(proc.stdout)
+        objects = raw["data"][0]
+    except Exception:
+        return []
+
+    devices: list[tuple[str, int]] = []
+    for ifaces in objects.values():
+        if not isinstance(ifaces, dict):
+            continue
+        dev = ifaces.get("org.bluez.Device1")
+        bat = ifaces.get("org.bluez.Battery1")
+        if not dev or not bat:
+            continue
+        if not dbus_val(dev, "Connected", False):
+            continue
+        if not is_audio_device(dev):
+            continue
+        pct = dbus_val(bat, "Percentage")
+        if pct is None:
+            continue
+        name = str(
+            dbus_val(dev, "Alias")
+            or dbus_val(dev, "Name")
+            or dbus_val(dev, "Address")
+            or "Bluetooth"
+        )
+        devices.append((name, int(pct)))
+
+    devices.sort(key=lambda item: item[0].lower())
+    return devices
+
+
+def build_payload(devices: list[tuple[str, int]]) -> str:
+    if not devices:
+        return json.dumps({"text": "", "tooltip": "", "class": "empty"}, ensure_ascii=False)
+
+    percents = ", ".join(f"{pct}%" for _, pct in devices)
+    min_pct = min(pct for _, pct in devices)
+
+    if min_pct <= 15:
+        cls = "critical"
+    elif min_pct <= 25:
+        cls = "warning"
+    else:
+        cls = "normal"
+
+    lines = [f"{html.escape(name)}: {pct}%" for name, pct in devices]
+    lines.append("")
+    lines.append("ЛКМ - открыть bluetui")
+
+    payload = {
+        "text": f"<span color='#67737a'>|</span> H {percents}",
+        "tooltip": "\n".join(lines),
+        "class": cls,
+    }
+    return json.dumps(payload, ensure_ascii=False)
+
+
+def main() -> int:
+    if "--once" in sys.argv:
+        print(build_payload(fetch_audio_batteries()), flush=True)
+        return 0
+
+    stop = False
+
+    def handle_stop(*_args) -> None:
+        nonlocal stop
+        stop = True
+
+    signal.signal(signal.SIGTERM, handle_stop)
+    signal.signal(signal.SIGINT, handle_stop)
+
+    monitor = subprocess.Popen(
+        [
+            "dbus-monitor",
+            "--system",
+            "--profile",
+            "type='signal',sender='org.bluez',interface='org.freedesktop.DBus.Properties',member='PropertiesChanged'",
+            "type='signal',sender='org.bluez',interface='org.freedesktop.DBus.ObjectManager'",
+            "type='signal',sender='org.bluez',interface='org.freedesktop.DBus',member='NameOwnerChanged',arg0='org.bluez'",
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+        bufsize=1,
+    )
+
+    last_payload: str | None = None
+
+    def emit() -> bool:
+        nonlocal last_payload
+        payload = build_payload(fetch_audio_batteries())
+        if payload != last_payload:
+            try:
+                print(payload, flush=True)
+            except BrokenPipeError:
+                return False
+            last_payload = payload
+        return True
+
+    try:
+        if not emit():
+            return 0
+
+        assert monitor.stdout is not None
+        fd = monitor.stdout.fileno()
+
+        while not stop:
+            ready, _, _ = select.select([fd], [], [], 1.0)
+            if not ready:
+                if monitor.poll() is not None:
+                    break
+                continue
+
+            line = monitor.stdout.readline()
+            if not line:
+                break
+
+            while not stop:
+                more, _, _ = select.select([fd], [], [], 0.15)
+                if not more:
+                    break
+                if not monitor.stdout.readline():
+                    stop = True
+                    break
+
+            if not stop and not emit():
+                break
+    finally:
+        if monitor.poll() is None:
+            monitor.terminate()
+            try:
+                monitor.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                monitor.kill()
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

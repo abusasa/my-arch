@@ -1,0 +1,38 @@
+[
+  {
+    "id": "firefox",
+    "name": "Firefox",
+    "exec": "firefox",
+    "icon": "/usr/share/icons/hicolor/scalable/apps/firefox.svg"
+  },
+  {
+    "id": "opencode",
+    "name": "OpenCode",
+    "exec": "kitty -e opencode",
+    "icon": "__HOME__/.local/share/icons/apps/opencode.png"
+  },
+  {
+    "id": "antigravity",
+    "name": "Antigravity",
+    "exec": "__HOME__/.local/bin/antigravity",
+    "icon": "__HOME__/.local/share/icons/apps/antigravity.png"
+  },
+  {
+    "id": "kitty",
+    "name": "kitty",
+    "exec": "kitty",
+    "icon": "/usr/share/icons/hicolor/scalable/apps/kitty.svg"
+  },
+  {
+    "id": "discord",
+    "name": "Discord",
+    "exec": "/usr/bin/discord --url --",
+    "icon": "/usr/share/icons/hicolor/256x256/apps/discord.png"
+  },
+  {
+    "id": "chromium",
+    "name": "Chromium",
+    "exec": "chromium",
+    "icon": "/usr/share/icons/hicolor/128x128/apps/chromium.png"
+  }
+]

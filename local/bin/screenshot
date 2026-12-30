@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if pgrep -x slurp >/dev/null 2>&1; then
+    exit 0
+fi
+
+dir="$HOME/Pictures/Screenshots"
+mkdir -p "$dir"
+
+region="$(slurp -b '#00000088' -s '#00000000' -c '#839ca8ff' -w 2 -d 2>/dev/null)" || exit 0
+[ -n "$region" ] || exit 0
+
+sleep 0.05
+
+file="$dir/shot-$(date +%Y%m%d-%H%M%S).png"
+if ! grim -g "$region" "$file"; then
+    rm -f "$file"
+    exit 1
+fi
+
+wl-copy --type image/png < "$file"

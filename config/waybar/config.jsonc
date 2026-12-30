@@ -1,0 +1,184 @@
+{
+    "layer": "top",
+    "position": "top",
+    "height": 24,
+    "spacing": 0,
+    "modules-left": [
+        "hyprland/workspaces",
+        "hyprland/language",
+        "custom/sep",
+        "custom/updates",
+        "image#firefox",
+        "image#opencode",
+        "image#antigravity",
+        "image#kitty",
+        "image#discord",
+        "image#chromium",
+        "custom/sep",
+        "hyprland/window"
+    ],
+    "modules-center": [],
+    "modules-right": [
+        "wlr/taskbar",
+        "tray",
+        "custom/sep",
+        "power-profiles-daemon",
+        "custom/sep",
+        "memory",
+        "custom/sep",
+        "backlight",
+        "custom/sep",
+        "wireplumber",
+        "custom/sep",
+        "custom/bt",
+        "custom/sep",
+        "battery",
+        "custom/sep",
+        "clock"
+    ],
+    "hyprland/workspaces": {
+        "format": "{id}",
+        "persistent-workspaces": {
+            "*": 9
+        },
+        "on-click": "activate"
+    },
+    "hyprland/language": {
+        "format": "{}",
+        "format-en": "US",
+        "format-ru": "RU"
+    },
+    "hyprland/window": {
+        "format": "{title}",
+        "max-length": 35,
+        "separate-outputs": true
+    },
+    "memory": {
+        "interval": 20,
+        "format": "M {percentage}%",
+        "tooltip-format": "{used:0.1f}G / {total:0.1f}G\nЛКМ: диспетчер задач (Resources)",
+        "on-click": "resources"
+    },
+    "wireplumber": {
+        "format": "V {volume}%",
+        "format-muted": "V MUTE",
+        "scroll-step": 1.0,
+        "smooth-scrolling-threshold": 4.0,
+        "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+        "on-click-right": "setsid -f __HOME__/.local/bin/waybar-audio-mixer >/dev/null 2>&1",
+        "on-scroll-up": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 1%-",
+        "on-scroll-down": "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 1%+"
+    },
+    "battery": {
+        "interval": 30,
+        "format": "B {time} ({capacity}%) {power:.1f}W",
+        "format-charging": "B +{capacity}% {power:.1f}W",
+        "format-plugged": "B AC ({capacity}%)",
+        "format-full": "B 100%",
+        "format-time": "{H}h {M}m",
+        "tooltip-format": "{timeTo}\nМощность: {power:.1f} Вт\nЗаряд: {capacity}%",
+        "states": {
+            "warning": 25,
+            "critical": 15
+        }
+    },
+    "clock": {
+        "interval": 60,
+        "format": "{:%d. %b %H:%M}",
+        "tooltip-format": "<tt>{calendar}</tt>"
+    },
+    "custom/sep": {
+        "format": "|",
+        "tooltip": false
+    },
+    "custom/updates": {
+        "format": "{}",
+        "return-type": "json",
+        "exec": "__HOME__/.local/bin/arch-updates-check",
+        "interval": 1800,
+        "signal": 8,
+        "tooltip": true,
+        "on-click": "__HOME__/.local/bin/arch-updates-run",
+        "on-click-right": "pkill -RTMIN+8 waybar"
+    },
+    "backlight": {
+        "format": "L {percent}%",
+        "smooth-scrolling-threshold": 4.0,
+        "on-scroll-up": "brightnessctl -n200 set 2%-",
+        "on-scroll-down": "brightnessctl set 2%+"
+    },
+    "wlr/taskbar": {
+        "format": "{icon}",
+        "icon-size": 15,
+        "tooltip-format": "{title}\nЛКМ: открыть | ПКМ: закрыть",
+        "on-click": "activate",
+        "on-click-right": "close",
+        "on-click-middle": "close",
+        "all-outputs": true
+    },
+    "tray": {
+        "icon-size": 15,
+        "spacing": 6
+    },
+    "power-profiles-daemon": {
+        "format": "{icon}",
+        "tooltip-format": "Профиль питания: {profile}\nЛКМ: переключить",
+        "tooltip": true,
+        "format-icons": {
+            "default": "P bal",
+            "performance": "P prf",
+            "balanced": "P bal",
+            "power-saver": "P sav"
+        }
+    },
+    "custom/bt": {
+        "exec": "__HOME__/.local/bin/bt-toggle status",
+        "return-type": "json",
+        "interval": 180,
+        "signal": 10,
+        "on-click": "__HOME__/.local/bin/bt-toggle open",
+        "on-click-right": "__HOME__/.local/bin/bt-toggle off"
+    },
+    "image#firefox": {
+        "path": "/usr/share/icons/hicolor/scalable/apps/firefox.svg",
+        "size": 16,
+        "tooltip": true,
+        "tooltip-format": "Firefox",
+        "on-click": "firefox"
+    },
+    "image#opencode": {
+        "path": "__HOME__/.local/share/icons/apps/opencode.png",
+        "size": 16,
+        "tooltip": true,
+        "tooltip-format": "OpenCode",
+        "on-click": "kitty -e opencode"
+    },
+    "image#antigravity": {
+        "path": "__HOME__/.local/share/icons/apps/antigravity.png",
+        "size": 16,
+        "tooltip": true,
+        "tooltip-format": "Antigravity",
+        "on-click": "__HOME__/.local/bin/antigravity"
+    },
+    "image#kitty": {
+        "path": "/usr/share/icons/hicolor/scalable/apps/kitty.svg",
+        "size": 16,
+        "tooltip": true,
+        "tooltip-format": "kitty",
+        "on-click": "kitty"
+    },
+    "image#discord": {
+        "path": "/usr/share/icons/hicolor/256x256/apps/discord.png",
+        "size": 16,
+        "tooltip": true,
+        "tooltip-format": "Discord",
+        "on-click": "/usr/bin/discord --url --"
+    },
+    "image#chromium": {
+        "path": "/usr/share/icons/hicolor/128x128/apps/chromium.png",
+        "size": 16,
+        "tooltip": true,
+        "tooltip-format": "Chromium",
+        "on-click": "chromium"
+    }
+}
